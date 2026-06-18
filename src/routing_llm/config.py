@@ -24,7 +24,11 @@ class RoutedModel(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="ROUTING_LLM_", env_nested_delimiter="__")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="ROUTING_LLM_",
+        env_nested_delimiter="__",
+    )
 
     default_model: str = "qwen-router"
     code_model: str = "code-one-shot"

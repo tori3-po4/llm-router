@@ -18,7 +18,7 @@ The initial API surface is OpenAI-compatible:
 ## llama.cpp backend
 
 Models use the mock backend by default. Configure `backend="llama_cpp"` and a GGUF path to run
-through `llama-server`.
+through `llama-server`. Copy `.env.example` to `.env` and update the model paths.
 
 Example settings can be provided from Python for now:
 
