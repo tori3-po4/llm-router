@@ -22,31 +22,6 @@
 
         python = pkgs.python312;
         llamaCpp = pkgs.llama-cpp;
-        llamaCheckAttnRot = pkgs.writeShellApplication {
-          name = "llama-check-attn-rot";
-          runtimeInputs = [
-            llamaCpp
-            pkgs.gnugrep
-          ];
-          text = ''
-            if [ "$#" -lt 1 ]; then
-              echo "usage: llama-check-attn-rot /path/to/model.gguf [prompt]" >&2
-              exit 2
-            fi
-
-            model="$1"
-            prompt="''${2:-test}"
-
-            llama-cli \
-              -m "$model" \
-              -p "$prompt" \
-              -n 1 \
-              -fa on \
-              -ctk q8_0 \
-              -ctv q8_0 \
-              2>&1 | grep -E "attn_rot|KV cache|Flash Attention|cache-type|attention rotation"
-          '';
-        };
       in
       {
         devShells.default = pkgs.mkShell {
@@ -57,7 +32,6 @@
               uv
 
               llamaCpp
-              llamaCheckAttnRot
 
               cmake
               git
@@ -84,7 +58,6 @@
             echo "llama.cpp: $(llama-cli --version 2>&1 | head -n 1)"
             echo "llama.cpp defaults: flash-attn=$LLAMA_ARG_FLASH_ATTN cache-k=$LLAMA_ARG_CACHE_TYPE_K cache-v=$LLAMA_ARG_CACHE_TYPE_V"
             echo "attn-rot disable: ''${LLAMA_ATTN_ROT_DISABLE:-unset}"
-            echo "helper: llama-check-attn-rot /path/to/model.gguf [prompt]"
           '';
         };
       }
