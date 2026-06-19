@@ -17,8 +17,10 @@ The initial API surface is OpenAI-compatible:
 
 ## llama.cpp backend
 
-Models use the llama.cpp backend by default. Copy `.env.example` to `.env` and update the GGUF
-paths for your local model files.
+Models use the llama.cpp backend by default. Copy `.env.example` to `.env` and adjust the model
+source if needed. By default the router passes `--hf-repo` and `--hf-file` to `llama-server`, so
+llama.cpp can download GGUF files from Hugging Face. A local `path` still works and takes priority
+over Hugging Face settings.
 
 Example settings can be provided from Python for now:
 
@@ -32,17 +34,22 @@ settings = Settings(
         RoutedModel(
             model_id="unsloth/Qwen3.5-9B-GGUF",
             backend="llama_cpp",
-            path="/models/unsloth/Qwen3.5-9B-UD-Q6_K_XL.gguf",
+            hf_repo="unsloth/Qwen3.5-9B-GGUF",
+            hf_file="Qwen3.5-9B-UD-Q6_K_XL.gguf",
         ),
         RoutedModel(
             model_id="unsloth/gpt-oss-20b-GGUF",
             role="code",
             backend="llama_cpp",
-            path="/models/unsloth/gpt-oss-20b-UD-Q4_K_XL.gguf",
+            hf_repo="unsloth/gpt-oss-20b-GGUF",
+            hf_file="gpt-oss-20b-UD-Q4_K_XL.gguf",
         ),
     ],
 )
 ```
+
+Model source priority is `path` > `hf_repo`/`hf_file` > `model_url`. Set `offline=True` when you
+want llama.cpp to use only already cached Hugging Face files.
 
 The router starts one `llama-server` process at a time. Switching to another model stops the current
 server, starts the selected model, then forwards the request to

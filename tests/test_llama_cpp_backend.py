@@ -44,3 +44,43 @@ def test_build_llama_server_command() -> None:
         "auto",
         "--no-webui",
     ]
+
+
+def test_build_llama_server_command_with_hf_repo_and_file() -> None:
+    settings = Settings(llama_server_binary="llama-server", llama_server_host="127.0.0.1")
+    model = RoutedModel(
+        model_id=DEFAULT_CHAT_MODEL_ID,
+        backend="llama_cpp",
+        hf_repo=DEFAULT_CHAT_MODEL_ID,
+        hf_file="Qwen3.5-9B-UD-Q6_K_XL.gguf",
+    )
+
+    command = list(build_llama_server_command_for_test(settings, model, port=18080))
+
+    assert "-m" not in command
+    assert command[:5] == [
+        "llama-server",
+        "--hf-repo",
+        DEFAULT_CHAT_MODEL_ID,
+        "--hf-file",
+        "Qwen3.5-9B-UD-Q6_K_XL.gguf",
+    ]
+
+
+def test_build_llama_server_command_with_model_url_and_offline() -> None:
+    settings = Settings(llama_server_binary="llama-server", llama_server_host="127.0.0.1")
+    model = RoutedModel(
+        model_id=DEFAULT_CHAT_MODEL_ID,
+        backend="llama_cpp",
+        model_url="https://example.com/model.gguf",
+        offline=True,
+    )
+
+    command = list(build_llama_server_command_for_test(settings, model, port=18080))
+
+    assert command[:4] == [
+        "llama-server",
+        "--model-url",
+        "https://example.com/model.gguf",
+        "--offline",
+    ]

@@ -134,10 +134,10 @@ class ModelLifecycleManager:
         }
 
     async def _load_locked(self, model: RoutedModel) -> LoadedModel:
-        if model.path is None:
+        if not self._has_model_source(model):
             raise HTTPException(
                 status_code=500,
-                detail=f"model path is not configured for llama.cpp model: {model.model_id}",
+                detail=f"model source is not configured for llama.cpp model: {model.model_id}",
             )
 
         restored_snapshot = await self.restore_kv_cache(model)
@@ -197,8 +197,6 @@ class ModelLifecycleManager:
     ) -> list[str]:
         command = [
             settings.llama_server_binary,
-            "-m",
-            model.path or "",
             "--host",
             settings.llama_server_host,
             "--port",
@@ -214,6 +212,7 @@ class ModelLifecycleManager:
             "--cache-ram",
             str(settings.kv_cache_ram_mib),
         ]
+        command[1:1] = cls._model_source_args(model)
 
         command.append("--cache-prompt" if settings.kv_cache_prompt else "--no-cache-prompt")
         command.append(
@@ -227,6 +226,27 @@ class ModelLifecycleManager:
 
         command.extend(model.extra_args)
         return command
+
+    @staticmethod
+    def _has_model_source(model: RoutedModel) -> bool:
+        return model.path is not None or model.hf_repo is not None or model.model_url is not None
+
+    @staticmethod
+    def _model_source_args(model: RoutedModel) -> list[str]:
+        if model.path is not None:
+            args = ["-m", model.path]
+        elif model.hf_repo is not None:
+            args = ["--hf-repo", model.hf_repo]
+            if model.hf_file is not None:
+                args.extend(["--hf-file", model.hf_file])
+        elif model.model_url is not None:
+            args = ["--model-url", model.model_url]
+        else:
+            return []
+
+        if model.offline:
+            args.append("--offline")
+        return args
 
     async def _wait_until_ready(self, model_id: str, port: int) -> None:
         url = f"http://{self._settings.llama_server_host}:{port}/health"

@@ -18,6 +18,10 @@ class RoutedModel(BaseModel):
     role: ModelRole = "chat"
     backend: Literal["mock", "llama_cpp"] = "mock"
     path: str | None = None
+    hf_repo: str | None = None
+    hf_file: str | None = None
+    model_url: str | None = None
+    offline: bool = False
     server_port: int | None = None
     ctx_size: int | None = None
     gpu_layers: int | Literal["auto", "all"] | None = "auto"
@@ -81,7 +85,8 @@ class Settings(BaseSettings):
                 model_id=DEFAULT_CHAT_MODEL_ID,
                 role="chat",
                 backend="llama_cpp",
-                path="/models/unsloth/Qwen3.5-9B-UD-Q6_K_XL.gguf",
+                hf_repo=DEFAULT_CHAT_MODEL_ID,
+                hf_file="Qwen3.5-9B-UD-Q6_K_XL.gguf",
                 ctx_size=8192,
                 gpu_layers="auto",
                 flash_attn="on",
@@ -92,7 +97,8 @@ class Settings(BaseSettings):
                 model_id=DEFAULT_CODE_MODEL_ID,
                 role="code",
                 backend="llama_cpp",
-                path="/models/unsloth/gpt-oss-20b-UD-Q4_K_XL.gguf",
+                hf_repo=DEFAULT_CODE_MODEL_ID,
+                hf_file="gpt-oss-20b-UD-Q4_K_XL.gguf",
                 ctx_size=8192,
                 gpu_layers="auto",
                 flash_attn="on",
@@ -103,7 +109,8 @@ class Settings(BaseSettings):
                 model_id=DEFAULT_JUDGE_MODEL_ID,
                 role="judge",
                 backend="llama_cpp",
-                path="/models/unsloth/gemma-4-12b-it-UD-Q4_K_XL.gguf",
+                hf_repo=DEFAULT_JUDGE_MODEL_ID,
+                hf_file="gemma-4-12b-it-UD-Q4_K_XL.gguf",
                 ctx_size=4096,
                 gpu_layers="auto",
                 flash_attn="on",
