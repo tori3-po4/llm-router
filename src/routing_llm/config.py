@@ -8,6 +8,9 @@ ModelRole = Literal["chat", "code"]
 FlashAttention = Literal["on", "off", "auto"]
 KvCacheType = Literal["f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"]
 
+DEFAULT_CHAT_MODEL_ID = "unsloth/Qwen3.5-9B-GGUF"
+DEFAULT_CODE_MODEL_ID = "unsloth/gpt-oss-20b-GGUF"
+
 
 class RoutedModel(BaseModel):
     model_id: str
@@ -20,6 +23,7 @@ class RoutedModel(BaseModel):
     flash_attn: FlashAttention = "on"
     cache_type_k: KvCacheType = "q8_0"
     cache_type_v: KvCacheType = "q8_0"
+    slot_save_path: str | None = None
     extra_args: list[str] = Field(default_factory=list)
 
 
@@ -30,17 +34,41 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",
     )
 
-    default_model: str = "qwen-router"
-    code_model: str = "code-one-shot"
+    default_model: str = DEFAULT_CHAT_MODEL_ID
+    code_model: str = DEFAULT_CODE_MODEL_ID
     llama_server_binary: str = "llama-server"
     llama_server_host: str = "127.0.0.1"
     llama_server_base_port: int = 18080
     llama_server_startup_timeout_seconds: float = 120.0
     llama_server_request_timeout_seconds: float = 600.0
+    kv_cache_dir: str = ".cache/routing-llm/kv"
+    kv_cache_ram_mib: int = 8192
+    kv_cache_prompt: bool = True
+    kv_cache_idle_slots: bool = True
     models: list[RoutedModel] = Field(
         default_factory=lambda: [
-            RoutedModel(model_id="qwen-router", role="chat"),
-            RoutedModel(model_id="code-one-shot", role="code"),
+            RoutedModel(
+                model_id=DEFAULT_CHAT_MODEL_ID,
+                role="chat",
+                backend="llama_cpp",
+                path="/models/unsloth/Qwen3.5-9B-UD-Q6_K_XL.gguf",
+                ctx_size=8192,
+                gpu_layers="auto",
+                flash_attn="on",
+                cache_type_k="q8_0",
+                cache_type_v="q8_0",
+            ),
+            RoutedModel(
+                model_id=DEFAULT_CODE_MODEL_ID,
+                role="code",
+                backend="llama_cpp",
+                path="/models/unsloth/gpt-oss-20b-UD-Q4_K_XL.gguf",
+                ctx_size=8192,
+                gpu_layers="auto",
+                flash_attn="on",
+                cache_type_k="q8_0",
+                cache_type_v="q8_0",
+            ),
         ]
     )
 

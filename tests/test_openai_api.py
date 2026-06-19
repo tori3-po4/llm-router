@@ -4,12 +4,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 from routing_llm.app import create_app, get_router
-from routing_llm.config import Settings
+from routing_llm.config import DEFAULT_CHAT_MODEL_ID, DEFAULT_CODE_MODEL_ID, RoutedModel, Settings
+
+
+def build_test_settings() -> Settings:
+    return Settings(
+        default_model=DEFAULT_CHAT_MODEL_ID,
+        code_model=DEFAULT_CODE_MODEL_ID,
+        models=[
+            RoutedModel(model_id=DEFAULT_CHAT_MODEL_ID, role="chat", backend="mock"),
+            RoutedModel(model_id=DEFAULT_CODE_MODEL_ID, role="code", backend="mock"),
+        ],
+    )
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    app = create_app(Settings())
+    app = create_app(build_test_settings())
     app.dependency_overrides[get_router] = lambda: app.state.router
     with TestClient(app) as test_client:
         yield test_client
@@ -27,8 +38,8 @@ def test_list_models(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert [model["id"] for model in response.json()["data"]] == [
-        "qwen-router",
-        "code-one-shot",
+        DEFAULT_CHAT_MODEL_ID,
+        DEFAULT_CODE_MODEL_ID,
     ]
 
 
@@ -36,7 +47,7 @@ def test_chat_completion_uses_requested_model(client: TestClient) -> None:
     response = client.post(
         "/v1/chat/completions",
         json={
-            "model": "qwen-router",
+            "model": DEFAULT_CHAT_MODEL_ID,
             "messages": [{"role": "user", "content": "hello"}],
         },
     )
@@ -44,8 +55,8 @@ def test_chat_completion_uses_requested_model(client: TestClient) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["object"] == "chat.completion"
-    assert body["model"] == "qwen-router"
-    assert body["choices"][0]["message"]["content"] == "[qwen-router] hello"
+    assert body["model"] == DEFAULT_CHAT_MODEL_ID
+    assert body["choices"][0]["message"]["content"] == f"[{DEFAULT_CHAT_MODEL_ID}] hello"
 
 
 def test_auto_routes_code_requests_to_code_model(client: TestClient) -> None:
@@ -58,7 +69,7 @@ def test_auto_routes_code_requests_to_code_model(client: TestClient) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()["model"] == "code-one-shot"
+    assert response.json()["model"] == DEFAULT_CODE_MODEL_ID
 
 
 def test_unknown_model_returns_404(client: TestClient) -> None:
@@ -78,7 +89,7 @@ def test_streaming_chat_completion(client: TestClient) -> None:
         "POST",
         "/v1/chat/completions",
         json={
-            "model": "qwen-router",
+            "model": DEFAULT_CHAT_MODEL_ID,
             "stream": True,
             "messages": [{"role": "user", "content": "hello"}],
         },
@@ -87,5 +98,5 @@ def test_streaming_chat_completion(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "data: " in body
-    assert "[qwen-router] hello" in body
+    assert f"[{DEFAULT_CHAT_MODEL_ID}] hello" in body
     assert "data: [DONE]" in body

@@ -1,13 +1,13 @@
 from routing_llm.backends.llama_cpp import build_llama_server_command_for_test
-from routing_llm.config import RoutedModel, Settings
+from routing_llm.config import DEFAULT_CHAT_MODEL_ID, RoutedModel, Settings
 
 
 def test_build_llama_server_command() -> None:
     settings = Settings(llama_server_binary="llama-server", llama_server_host="127.0.0.1")
     model = RoutedModel(
-        model_id="qwen-router",
+        model_id=DEFAULT_CHAT_MODEL_ID,
         backend="llama_cpp",
-        path="/models/qwen.gguf",
+        path="/models/unsloth/Qwen3.5-9B-UD-Q6_K_XL.gguf",
         ctx_size=8192,
         gpu_layers="auto",
         flash_attn="on",
@@ -21,7 +21,7 @@ def test_build_llama_server_command() -> None:
     assert command == [
         "llama-server",
         "-m",
-        "/models/qwen.gguf",
+        "/models/unsloth/Qwen3.5-9B-UD-Q6_K_XL.gguf",
         "--host",
         "127.0.0.1",
         "--port",
@@ -32,6 +32,12 @@ def test_build_llama_server_command() -> None:
         "q8_0",
         "--cache-type-v",
         "q8_0",
+        "--slot-save-path",
+        ".cache/routing-llm/kv/unsloth__Qwen3.5-9B-GGUF",
+        "--cache-ram",
+        "8192",
+        "--cache-prompt",
+        "--cache-idle-slots",
         "--ctx-size",
         "8192",
         "--n-gpu-layers",
