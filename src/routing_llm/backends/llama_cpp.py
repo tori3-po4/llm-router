@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 
 import httpx
@@ -5,7 +6,17 @@ from fastapi import HTTPException
 
 from routing_llm.config import RoutedModel, Settings
 from routing_llm.lifecycle import ModelLifecycleManager
-from routing_llm.openai_schemas import ChatCompletionRequest, ChatCompletionResponse
+from routing_llm.openai_schemas import (
+    ChatCompletionRequest,
+    ChatCompletionResponse,
+    ChatCompletionResponseChoice,
+)
+
+_FINAL_CHANNEL_PATTERN = re.compile(
+    r"<\|channel\|>final(?:\s+[A-Za-z0-9_-]+)?<\|message\|>"
+    r"(.*?)(?=<\|end\|>|<\|return\|>|$)",
+    re.DOTALL,
+)
 
 
 class LlamaCppServerBackend:
@@ -43,7 +54,8 @@ class LlamaCppServerBackend:
         except httpx.HTTPError as exc:
             raise HTTPException(status_code=502, detail=f"llama.cpp request failed: {exc}") from exc
 
-        return ChatCompletionResponse.model_validate(response.json())
+        completion = ChatCompletionResponse.model_validate(response.json())
+        return normalize_llama_cpp_response(completion, routed_model)
 
     async def close(self) -> None:
         await self._lifecycle.close()
@@ -61,3 +73,49 @@ def build_llama_server_command_for_test(
     port: int,
 ) -> Sequence[str]:
     return ModelLifecycleManager.build_llama_server_command(settings, model, port)
+
+
+def normalize_llama_cpp_response(
+    response: ChatCompletionResponse,
+    routed_model: RoutedModel,
+) -> ChatCompletionResponse:
+    if not _needs_channel_normalization(routed_model):
+        return response
+
+    choices = [
+        _normalize_choice(choice)
+        for choice in response.choices
+    ]
+    return response.model_copy(update={"choices": choices})
+
+
+def _needs_channel_normalization(model: RoutedModel) -> bool:
+    return "gpt-oss" in model.model_id.lower() or "--skip-chat-parsing" in model.extra_args
+
+
+def _normalize_choice(choice: ChatCompletionResponseChoice) -> ChatCompletionResponseChoice:
+    message = choice.message
+    if message.content is None or message.tool_calls:
+        return choice
+
+    normalized_content = _extract_final_channel(message.content)
+    if normalized_content == message.content:
+        return choice
+
+    return choice.model_copy(
+        update={"message": message.model_copy(update={"content": normalized_content})}
+    )
+
+
+def _extract_final_channel(content: str) -> str:
+    match = _FINAL_CHANNEL_PATTERN.search(content)
+    if match is None:
+        return content
+    return match.group(1).strip()
+
+
+def normalize_llama_cpp_response_for_test(
+    response: ChatCompletionResponse,
+    routed_model: RoutedModel,
+) -> ChatCompletionResponse:
+    return normalize_llama_cpp_response(response, routed_model)

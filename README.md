@@ -36,6 +36,8 @@ settings = Settings(
             backend="llama_cpp",
             hf_repo="unsloth/Qwen3.5-9B-GGUF",
             hf_file="Qwen3.5-9B-UD-Q6_K_XL.gguf",
+            ctx_size=24576,
+            extra_args=["--no-ui", "--reasoning", "off", "--parallel", "1", "--no-mmproj"],
         ),
         RoutedModel(
             model_id="unsloth/gpt-oss-20b-GGUF",
@@ -43,6 +45,7 @@ settings = Settings(
             backend="llama_cpp",
             hf_repo="unsloth/gpt-oss-20b-GGUF",
             hf_file="gpt-oss-20b-UD-Q4_K_XL.gguf",
+            extra_args=["--no-ui", "--reasoning", "off", "--parallel", "1", "--skip-chat-parsing"],
         ),
     ],
 )
@@ -50,6 +53,14 @@ settings = Settings(
 
 Model source priority is `path` > `hf_repo`/`hf_file` > `model_url`. Set `offline=True` when you
 want llama.cpp to use only already cached Hugging Face files.
+
+The default Qwen context is 24576 tokens so Hermes Agent can send its tool schemas without
+immediately exceeding the llama.cpp context. The `/v1/models/{model_id}` endpoint returns
+`context_length` for local clients that probe model metadata.
+
+gpt-oss is started with `--skip-chat-parsing` because llama.cpp can otherwise fail while parsing
+channel-formatted gpt-oss code responses. routing-llm normalizes raw gpt-oss output by extracting
+the `<|channel|>final...<|message|>` payload before returning the OpenAI-compatible response.
 
 The router starts one `llama-server` process at a time. Switching to another model stops the current
 server, starts the selected model, then forwards the request to
@@ -76,7 +87,8 @@ sufficient confidence. Judge failures, invalid JSON, low confidence, or `verdict
 the same request to be retried with the configured gpt-oss model.
 
 The default local judge model is `unsloth/gemma-4-12b-it-GGUF` with
-`gemma-4-12b-it-UD-Q4_K_XL.gguf`.
+`gemma-4-12b-it-UD-Q4_K_XL.gguf`. It is started with `--reasoning off` for judge
+use so the OpenAI-compatible response contains the JSON verdict in `message.content`.
 
 The auto-routing flow is defined as a LangGraph state machine: select the primary model, call it,
 apply rule-based analysis, optionally call the judge model, then either accept the primary response

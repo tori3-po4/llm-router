@@ -64,6 +64,32 @@ def test_list_models(client: TestClient) -> None:
     ]
 
 
+def test_retrieve_model_includes_context_length() -> None:
+    settings = Settings(
+        default_model=DEFAULT_CHAT_MODEL_ID,
+        code_model=DEFAULT_CODE_MODEL_ID,
+        judge_enabled=False,
+        models=[
+            RoutedModel(
+                model_id=DEFAULT_CHAT_MODEL_ID,
+                role="chat",
+                backend="mock",
+                ctx_size=24576,
+            ),
+        ],
+    )
+    app = create_app(settings)
+    app.dependency_overrides[get_router] = lambda: app.state.router
+
+    with TestClient(app) as test_client:
+        response = test_client.get(f"/v1/models/{DEFAULT_CHAT_MODEL_ID}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == DEFAULT_CHAT_MODEL_ID
+    assert body["context_length"] == 24576
+
+
 def test_status_and_metrics(client: TestClient) -> None:
     status_response = client.get("/status")
     metrics_response = client.get("/metrics")

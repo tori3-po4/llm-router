@@ -87,11 +87,12 @@ class Settings(BaseSettings):
                 backend="llama_cpp",
                 hf_repo=DEFAULT_CHAT_MODEL_ID,
                 hf_file="Qwen3.5-9B-UD-Q6_K_XL.gguf",
-                ctx_size=8192,
+                ctx_size=24576,
                 gpu_layers="auto",
                 flash_attn="on",
                 cache_type_k="q8_0",
                 cache_type_v="q8_0",
+                extra_args=["--no-ui", "--reasoning", "off", "--parallel", "1", "--no-mmproj"],
             ),
             RoutedModel(
                 model_id=DEFAULT_CODE_MODEL_ID,
@@ -104,6 +105,14 @@ class Settings(BaseSettings):
                 flash_attn="on",
                 cache_type_k="q8_0",
                 cache_type_v="q8_0",
+                extra_args=[
+                    "--no-ui",
+                    "--reasoning",
+                    "off",
+                    "--parallel",
+                    "1",
+                    "--skip-chat-parsing",
+                ],
             ),
             RoutedModel(
                 model_id=DEFAULT_JUDGE_MODEL_ID,
@@ -116,6 +125,7 @@ class Settings(BaseSettings):
                 flash_attn="on",
                 cache_type_k="q8_0",
                 cache_type_v="q8_0",
+                extra_args=["--no-ui", "--reasoning", "off", "--parallel", "1", "--no-mmproj"],
             ),
         ]
     )

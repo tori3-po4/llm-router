@@ -87,6 +87,7 @@ class ModelCard(BaseModel):
     id: str
     object: Literal["model"] = "model"
     owned_by: str
+    context_length: int | None = None
 
 
 class ModelList(BaseModel):

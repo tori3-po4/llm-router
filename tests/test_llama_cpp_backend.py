@@ -1,5 +1,13 @@
-from routing_llm.backends.llama_cpp import build_llama_server_command_for_test
-from routing_llm.config import DEFAULT_CHAT_MODEL_ID, RoutedModel, Settings
+from routing_llm.backends.llama_cpp import (
+    build_llama_server_command_for_test,
+    normalize_llama_cpp_response_for_test,
+)
+from routing_llm.config import DEFAULT_CHAT_MODEL_ID, DEFAULT_CODE_MODEL_ID, RoutedModel, Settings
+from routing_llm.openai_schemas import (
+    ChatCompletionResponse,
+    ChatCompletionResponseChoice,
+    ChatMessage,
+)
 
 
 def test_build_llama_server_command() -> None:
@@ -84,3 +92,34 @@ def test_build_llama_server_command_with_model_url_and_offline() -> None:
         "https://example.com/model.gguf",
         "--offline",
     ]
+
+
+def test_gpt_oss_channel_response_is_normalized_to_final_content() -> None:
+    model = RoutedModel(
+        model_id=DEFAULT_CODE_MODEL_ID,
+        backend="llama_cpp",
+        extra_args=["--skip-chat-parsing"],
+    )
+    response = ChatCompletionResponse(
+        id="chatcmpl-test",
+        created=0,
+        model=DEFAULT_CODE_MODEL_ID,
+        choices=[
+            ChatCompletionResponseChoice(
+                index=0,
+                message=ChatMessage(
+                    role="assistant",
+                    content=(
+                        "<|channel|>analysis<|message|>hidden reasoning"
+                        "<|end|><|channel|>final code<|message|>"
+                        "def add(a, b):\n    return a + b<|return|>"
+                    ),
+                ),
+                finish_reason="stop",
+            )
+        ],
+    )
+
+    normalized = normalize_llama_cpp_response_for_test(response, model)
+
+    assert normalized.choices[0].message.content == "def add(a, b):\n    return a + b"

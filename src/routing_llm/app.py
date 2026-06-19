@@ -59,9 +59,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def list_models(model_router: RouterDep) -> ModelList:
         return ModelList(
             data=[
-                ModelCard(id=model.model_id, owned_by="routing-llm")
+                ModelCard(
+                    id=model.model_id,
+                    owned_by="routing-llm",
+                    context_length=model.ctx_size,
+                )
                 for model in model_router.models
             ]
+        )
+
+    @app.get("/v1/models/{model_id:path}")
+    async def retrieve_model(model_id: str, model_router: RouterDep) -> ModelCard:
+        model = next(
+            (candidate for candidate in model_router.models if candidate.model_id == model_id),
+            None,
+        )
+        if model is None:
+            raise HTTPException(status_code=404, detail=f"model is not configured: {model_id}")
+        return ModelCard(
+            id=model.model_id,
+            owned_by="routing-llm",
+            context_length=model.ctx_size,
         )
 
     @app.post("/v1/chat/completions", response_model=None)
