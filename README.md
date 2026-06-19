@@ -51,3 +51,9 @@ server, starts the selected model, then forwards the request to
 `ModelLifecycleManager` owns model load/unload and llama.cpp KV cache settings. It passes
 `--slot-save-path`, `--cache-prompt`, `--cache-idle-slots`, and `--cache-ram` to `llama-server` so
 that llama.cpp can keep reusable slot/prompt cache state under `.cache/routing-llm/kv` by default.
+
+For `model="auto"` or omitted models, `RoutingPolicy` first chooses the default Qwen model unless
+the prompt clearly looks like code generation. If Qwen returns a shortfall marker such as
+`できません`, `厳しいです`, `cannot`, or `unable to`, or if the backend returns a server-side error,
+the router retries the same request with the configured gpt-oss code model. Explicit model requests
+do not fallback.

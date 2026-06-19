@@ -19,8 +19,11 @@ class MockBackend:
         last_user_message = next(
             (message.content for message in reversed(request.messages) if message.role == "user"),
             "",
-        )
-        content = f"[{routed_model.model_id}] {last_user_message}"
+        ) or ""
+        if routed_model.role == "chat" and "force_fallback" in last_user_message:
+            content = "できません"
+        else:
+            content = f"[{routed_model.model_id}] {last_user_message}"
 
         return ChatCompletionResponse(
             id=f"chatcmpl-{uuid.uuid4().hex}",

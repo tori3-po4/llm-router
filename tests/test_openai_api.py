@@ -72,6 +72,38 @@ def test_auto_routes_code_requests_to_code_model(client: TestClient) -> None:
     assert response.json()["model"] == DEFAULT_CODE_MODEL_ID
 
 
+def test_auto_falls_back_to_code_model_when_default_model_cannot_answer(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "auto",
+            "messages": [{"role": "user", "content": "force_fallback"}],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model"] == DEFAULT_CODE_MODEL_ID
+    assert body["choices"][0]["message"]["content"] == f"[{DEFAULT_CODE_MODEL_ID}] force_fallback"
+
+
+def test_explicit_model_does_not_fallback(client: TestClient) -> None:
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": DEFAULT_CHAT_MODEL_ID,
+            "messages": [{"role": "user", "content": "force_fallback"}],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model"] == DEFAULT_CHAT_MODEL_ID
+    assert body["choices"][0]["message"]["content"] == "できません"
+
+
 def test_unknown_model_returns_404(client: TestClient) -> None:
     response = client.post(
         "/v1/chat/completions",

@@ -45,6 +45,22 @@ class Settings(BaseSettings):
     kv_cache_ram_mib: int = 8192
     kv_cache_prompt: bool = True
     kv_cache_idle_slots: bool = True
+    fallback_enabled: bool = True
+    fallback_response_markers: list[str] = Field(
+        default_factory=lambda: [
+            "できません",
+            "わかりません",
+            "分かりません",
+            "難しいです",
+            "厳しいです",
+            "対応できません",
+            "cannot",
+            "can't",
+            "unable to",
+            "i don't know",
+            "not sure",
+        ]
+    )
     models: list[RoutedModel] = Field(
         default_factory=lambda: [
             RoutedModel(
