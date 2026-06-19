@@ -14,3 +14,6 @@ class ChatBackend(Protocol):
 
     async def close(self) -> None:
         """Release backend resources."""
+
+    def status(self) -> dict[str, object]:
+        """Return backend runtime status."""

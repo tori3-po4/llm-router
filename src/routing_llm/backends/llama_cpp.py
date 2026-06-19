@@ -48,6 +48,12 @@ class LlamaCppServerBackend:
     async def close(self) -> None:
         await self._lifecycle.close()
 
+    def status(self) -> dict[str, object]:
+        return {
+            "backend": "llama_cpp",
+            "lifecycle": self._lifecycle.status(),
+        }
+
 
 def build_llama_server_command_for_test(
     settings: Settings,

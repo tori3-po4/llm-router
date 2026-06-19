@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from langgraph.graph import END, START, StateGraph
 
 from routing_llm.config import RoutedModel
+from routing_llm.observability import RoutingMetrics
 from routing_llm.openai_schemas import ChatCompletionRequest, ChatCompletionResponse
 from routing_llm.response_judge import JudgeAnalysis, ResponseJudge
 from routing_llm.routing_policy import RoutingDecision, RoutingPolicy
@@ -34,16 +35,19 @@ class RoutingStateMachine:
         judge_model: RoutedModel | None,
         judge_enabled: bool,
         chat_with_model: ChatWithModel,
+        metrics: RoutingMetrics,
     ) -> None:
         self._routing_policy = routing_policy
         self._response_judge = response_judge
         self._judge_model = judge_model
         self._judge_enabled = judge_enabled
         self._chat_with_model = chat_with_model
+        self._metrics = metrics
         self._judge_timeout_seconds = response_judge.timeout_seconds
         self._graph = self._build_graph()
 
     async def run(self, request: ChatCompletionRequest) -> ChatCompletionResponse:
+        self._metrics.increment("requests.total")
         result = cast(RoutingGraphState, await self._graph.ainvoke({"request": request}))
         response = result.get("final_response")
         if response is None:
@@ -91,6 +95,11 @@ class RoutingStateMachine:
             if decision.allow_fallback
             else None
         )
+        self._metrics.record(
+            "select_initial_model",
+            model=decision.model.model_id,
+            allow_fallback=decision.allow_fallback,
+        )
         return {
             "decision": decision,
             "primary_model": decision.model,
@@ -101,7 +110,13 @@ class RoutingStateMachine:
         try:
             response = await self._chat_with_model(state["request"], state["primary_model"])
         except HTTPException as exc:
+            self._metrics.record(
+                "primary_error",
+                model=state["primary_model"].model_id,
+                status_code=exc.status_code,
+            )
             return {"primary_error": exc}
+        self._metrics.record("primary_response", model=state["primary_model"].model_id)
         return {"primary_response": response}
 
     async def _raise_primary_error(self, state: RoutingGraphState) -> RoutingGraphState:
@@ -110,6 +125,7 @@ class RoutingStateMachine:
     async def _call_judge_model(self, state: RoutingGraphState) -> RoutingGraphState:
         judge_model = self._judge_model
         if judge_model is None:
+            self._metrics.record("judge_missing")
             return {"judge_requires_fallback": True}
 
         judge_request = self._response_judge.build_judge_request(
@@ -122,9 +138,17 @@ class RoutingStateMachine:
                 timeout=self._judge_timeout_seconds,
             )
         except (HTTPException, TimeoutError):
+            self._metrics.record("judge_error", model=judge_model.model_id)
             return {"judge_requires_fallback": True}
 
         judge_analysis = self._response_judge.parse_judge_response(judge_response)
+        self._metrics.record(
+            "judge_response",
+            model=judge_model.model_id,
+            verdict=judge_analysis.verdict,
+            confidence=judge_analysis.confidence,
+            risk_tags=list(judge_analysis.risk_tags),
+        )
         return {
             "judge_response": judge_response,
             "judge_analysis": judge_analysis,
@@ -132,6 +156,7 @@ class RoutingStateMachine:
         }
 
     async def _accept_primary_response(self, state: RoutingGraphState) -> RoutingGraphState:
+        self._metrics.record("accept_primary", model=state["primary_response"].model)
         return {"final_response": state["primary_response"]}
 
     async def _call_fallback_model(self, state: RoutingGraphState) -> RoutingGraphState:
@@ -140,6 +165,8 @@ class RoutingStateMachine:
             raise HTTPException(status_code=500, detail="fallback model is not configured")
 
         response = await self._chat_with_model(state["request"], fallback_model)
+        self._metrics.increment("fallbacks.total")
+        self._metrics.record("fallback_response", model=fallback_model.model_id)
         return {"final_response": response}
 
     def _route_after_primary(self, state: RoutingGraphState) -> str:
@@ -150,6 +177,7 @@ class RoutingStateMachine:
                 fallback_model is not None
                 and self._routing_policy.should_fallback_error(primary_error)
             ):
+                self._metrics.record("route_fallback_error", status_code=primary_error.status_code)
                 return "fallback"
             return "raise_error"
 
@@ -158,9 +186,11 @@ class RoutingStateMachine:
             state["request"],
             primary_response,
         ):
+            self._metrics.record("route_fallback_rule")
             return "fallback"
 
         if fallback_model is not None and self._judge_enabled:
+            self._metrics.record("route_judge")
             return "judge"
 
         return "accept"

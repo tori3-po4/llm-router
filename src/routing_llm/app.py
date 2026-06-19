@@ -1,7 +1,7 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
@@ -46,6 +46,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/status")
+    async def status(model_router: RouterDep) -> dict[str, object]:
+        return model_router.status()
+
+    @app.get("/metrics")
+    async def metrics(model_router: RouterDep) -> dict[str, object]:
+        return cast(dict[str, object], model_router.status()["metrics"])
 
     @app.get("/v1/models")
     async def list_models(model_router: RouterDep) -> ModelList:

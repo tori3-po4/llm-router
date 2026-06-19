@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     kv_cache_ram_mib: int = 8192
     kv_cache_prompt: bool = True
     kv_cache_idle_slots: bool = True
+    kv_cache_strict_restore: bool = True
     fallback_enabled: bool = True
     judge_enabled: bool = True
     judge_model: str = DEFAULT_JUDGE_MODEL_ID

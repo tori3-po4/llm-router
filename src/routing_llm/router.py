@@ -2,6 +2,7 @@ from fastapi import HTTPException
 
 from routing_llm.backends import ChatBackend, LlamaCppServerBackend, MockBackend
 from routing_llm.config import RoutedModel, Settings
+from routing_llm.observability import RoutingMetrics
 from routing_llm.openai_schemas import ChatCompletionRequest, ChatCompletionResponse
 from routing_llm.response_judge import ResponseJudge
 from routing_llm.routing_graph import RoutingStateMachine
@@ -20,12 +21,14 @@ class ModelRouter:
     ) -> None:
         self._models_by_id = {model.model_id: model for model in models}
         self._backends = backends
+        self._metrics = RoutingMetrics()
         self._routing_state_machine = RoutingStateMachine(
             routing_policy=routing_policy,
             response_judge=response_judge,
             judge_model=judge_model,
             judge_enabled=judge_enabled,
             chat_with_model=self._chat_with_model,
+            metrics=self._metrics,
         )
 
     @classmethod
@@ -76,3 +79,13 @@ class ModelRouter:
     async def close(self) -> None:
         for backend in self._backends.values():
             await backend.close()
+
+    def status(self) -> dict[str, object]:
+        return {
+            "models": [model.model_id for model in self.models],
+            "backends": {
+                name: backend.status()
+                for name, backend in self._backends.items()
+            },
+            "metrics": self._metrics.snapshot(),
+        }

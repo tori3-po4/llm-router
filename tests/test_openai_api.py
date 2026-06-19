@@ -64,6 +64,16 @@ def test_list_models(client: TestClient) -> None:
     ]
 
 
+def test_status_and_metrics(client: TestClient) -> None:
+    status_response = client.get("/status")
+    metrics_response = client.get("/metrics")
+
+    assert status_response.status_code == 200
+    assert metrics_response.status_code == 200
+    assert "backends" in status_response.json()
+    assert "counters" in metrics_response.json()
+
+
 def test_chat_completion_uses_requested_model(client: TestClient) -> None:
     response = client.post(
         "/v1/chat/completions",
@@ -91,6 +101,37 @@ def test_auto_routes_code_requests_to_code_model(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json()["model"] == DEFAULT_CODE_MODEL_ID
+
+
+def test_tool_calling_schema_round_trip(client: TestClient) -> None:
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": DEFAULT_CHAT_MODEL_ID,
+            "messages": [{"role": "user", "content": "use tool"}],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "read_file",
+                        "description": "Read a file",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "path": {"type": "string"},
+                            },
+                            "required": ["path"],
+                        },
+                    },
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["choices"][0]["finish_reason"] == "tool_calls"
+    assert body["choices"][0]["message"]["tool_calls"][0]["function"]["name"] == "read_file"
 
 
 def test_auto_falls_back_to_code_model_when_default_model_cannot_answer(

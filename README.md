@@ -74,3 +74,8 @@ The default local judge model is `unsloth/gemma-4-12b-it-GGUF` with
 The auto-routing flow is defined as a LangGraph state machine: select the primary model, call it,
 apply rule-based analysis, optionally call the judge model, then either accept the primary response
 or call the fallback gpt-oss model.
+
+The OpenAI-compatible chat schema accepts function tools, tool choices, assistant tool calls, and
+tool result messages. Runtime status is available from `/status`, and routing counters/recent events
+are available from `/metrics`. KV cache snapshots track save/restore timestamps and strict restore
+checks ensure previously recorded slot cache paths still exist before a model is considered restored.

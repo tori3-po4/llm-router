@@ -8,6 +8,8 @@ from routing_llm.openai_schemas import (
     ChatCompletionResponse,
     ChatCompletionResponseChoice,
     ChatMessage,
+    FunctionCall,
+    ToolCall,
 )
 
 
@@ -29,6 +31,32 @@ class MockBackend:
             content = "できません"
         elif routed_model.role == "chat" and "hallucinate_code" in last_user_message:
             content = "おそらく架空のAPIを使えば実装できます。適宜置き換えてください。"
+        elif request.tools:
+            tool = request.tools[0]
+            return ChatCompletionResponse(
+                id=f"chatcmpl-{uuid.uuid4().hex}",
+                created=int(time.time()),
+                model=routed_model.model_id,
+                choices=[
+                    ChatCompletionResponseChoice(
+                        index=0,
+                        message=ChatMessage(
+                            role="assistant",
+                            content=None,
+                            tool_calls=[
+                                ToolCall(
+                                    id=f"call_{uuid.uuid4().hex}",
+                                    function=FunctionCall(
+                                        name=tool.function.name,
+                                        arguments="{}",
+                                    ),
+                                )
+                            ],
+                        ),
+                        finish_reason="tool_calls",
+                    )
+                ],
+            )
         else:
             content = f"[{routed_model.model_id}] {last_user_message}"
 
@@ -84,3 +112,6 @@ class MockBackend:
 
     async def close(self) -> None:
         return None
+
+    def status(self) -> dict[str, object]:
+        return {"backend": "mock"}

@@ -1,4 +1,5 @@
 import asyncio
+import time
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ class LoadedModel:
     model: RoutedModel
     host: str
     port: int
+    kv_cache_restored: bool
 
     @property
     def base_url(self) -> str:
@@ -25,6 +27,12 @@ class LoadedModel:
 class KvCacheSnapshot:
     model_id: str
     slot_save_path: Path
+    saved_at: float
+    restored_at: float | None = None
+
+    @property
+    def exists_on_disk(self) -> bool:
+        return self.slot_save_path.exists()
 
 
 class ModelLifecycleManager:
@@ -40,6 +48,7 @@ class ModelLifecycleManager:
         self._loaded: LoadedModel | None = None
         self._recent_logs: deque[str] = deque(maxlen=80)
         self._kv_snapshots: dict[str, KvCacheSnapshot] = {}
+        self._last_restored_snapshot: KvCacheSnapshot | None = None
 
     @property
     def loaded_model(self) -> LoadedModel | None:
@@ -68,9 +77,12 @@ class ModelLifecycleManager:
         return self._kv_snapshots.get(model_id)
 
     async def save_kv_cache(self, model: RoutedModel) -> KvCacheSnapshot:
+        slot_save_path = self._slot_save_path(model)
+        slot_save_path.mkdir(parents=True, exist_ok=True)
         snapshot = KvCacheSnapshot(
             model_id=model.model_id,
-            slot_save_path=self._slot_save_path(model),
+            slot_save_path=slot_save_path,
+            saved_at=time.time(),
         )
         self._kv_snapshots[model.model_id] = snapshot
         return snapshot
@@ -78,8 +90,48 @@ class ModelLifecycleManager:
     async def restore_kv_cache(self, model: RoutedModel) -> KvCacheSnapshot | None:
         snapshot = self._kv_snapshots.get(model.model_id)
         if snapshot is None:
+            self._last_restored_snapshot = None
             return None
-        return snapshot
+        if self._settings.kv_cache_strict_restore and not snapshot.exists_on_disk:
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "strict KV cache restore failed: "
+                    f"slot save path is missing for {model.model_id}: {snapshot.slot_save_path}"
+                ),
+            )
+        restored = KvCacheSnapshot(
+            model_id=snapshot.model_id,
+            slot_save_path=snapshot.slot_save_path,
+            saved_at=snapshot.saved_at,
+            restored_at=time.time(),
+        )
+        self._kv_snapshots[model.model_id] = restored
+        self._last_restored_snapshot = restored
+        return restored
+
+    def status(self) -> dict[str, object]:
+        loaded = self._loaded
+        return {
+            "loaded_model": loaded.model.model_id if loaded is not None else None,
+            "loaded_port": loaded.port if loaded is not None else None,
+            "process_running": self._process_is_running(),
+            "kv_cache": {
+                model_id: {
+                    "slot_save_path": str(snapshot.slot_save_path),
+                    "exists_on_disk": snapshot.exists_on_disk,
+                    "saved_at": snapshot.saved_at,
+                    "restored_at": snapshot.restored_at,
+                }
+                for model_id, snapshot in self._kv_snapshots.items()
+            },
+            "last_restored_model": (
+                self._last_restored_snapshot.model_id
+                if self._last_restored_snapshot is not None
+                else None
+            ),
+            "recent_logs": list(self._recent_logs),
+        }
 
     async def _load_locked(self, model: RoutedModel) -> LoadedModel:
         if model.path is None:
@@ -88,7 +140,7 @@ class ModelLifecycleManager:
                 detail=f"model path is not configured for llama.cpp model: {model.model_id}",
             )
 
-        await self.restore_kv_cache(model)
+        restored_snapshot = await self.restore_kv_cache(model)
 
         port = self._ports[model.model_id]
         command = self.build_llama_server_command(self._settings, model, port)
@@ -104,6 +156,7 @@ class ModelLifecycleManager:
             model=model,
             host=self._settings.llama_server_host,
             port=port,
+            kv_cache_restored=restored_snapshot is not None,
         )
         self._log_task = asyncio.create_task(self._collect_logs(self._process))
 
