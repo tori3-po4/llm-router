@@ -67,3 +67,6 @@ Qwen responses. The router unloads Qwen, loads the configured judge model, asks 
 JSON analysis, and accepts the Qwen answer only when the judge returns `verdict: "accept"` with
 sufficient confidence. Judge failures, invalid JSON, low confidence, or `verdict: "fallback"` cause
 the same request to be retried with the configured gpt-oss model.
+
+The default local judge model is `unsloth/gemma-4-12b-it-GGUF` with
+`gemma-4-12b-it-UD-Q4_K_XL.gguf`.

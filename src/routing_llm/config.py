@@ -10,7 +10,7 @@ KvCacheType = Literal["f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q
 
 DEFAULT_CHAT_MODEL_ID = "unsloth/Qwen3.5-9B-GGUF"
 DEFAULT_CODE_MODEL_ID = "unsloth/gpt-oss-20b-GGUF"
-DEFAULT_JUDGE_MODEL_ID = "local/judge"
+DEFAULT_JUDGE_MODEL_ID = "unsloth/gemma-4-12b-it-GGUF"
 
 
 class RoutedModel(BaseModel):
@@ -102,7 +102,7 @@ class Settings(BaseSettings):
                 model_id=DEFAULT_JUDGE_MODEL_ID,
                 role="judge",
                 backend="llama_cpp",
-                path="/models/judge.gguf",
+                path="/models/unsloth/gemma-4-12b-it-UD-Q4_K_XL.gguf",
                 ctx_size=4096,
                 gpu_layers="auto",
                 flash_attn="on",
