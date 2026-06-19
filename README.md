@@ -70,3 +70,7 @@ the same request to be retried with the configured gpt-oss model.
 
 The default local judge model is `unsloth/gemma-4-12b-it-GGUF` with
 `gemma-4-12b-it-UD-Q4_K_XL.gguf`.
+
+The auto-routing flow is defined as a LangGraph state machine: select the primary model, call it,
+apply rule-based analysis, optionally call the judge model, then either accept the primary response
+or call the fallback gpt-oss model.
