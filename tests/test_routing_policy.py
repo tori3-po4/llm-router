@@ -61,7 +61,9 @@ def test_response_marker_triggers_fallback() -> None:
         ],
     )
 
-    assert build_policy().should_fallback_response(response) is True
+    request = ChatCompletionRequest(messages=[ChatMessage(role="user", content="hello")])
+
+    assert build_policy().should_fallback_response(request, response) is True
 
 
 def test_server_error_triggers_fallback() -> None:

@@ -22,6 +22,8 @@ class MockBackend:
         ) or ""
         if routed_model.role == "chat" and "force_fallback" in last_user_message:
             content = "できません"
+        elif routed_model.role == "chat" and "hallucinate_code" in last_user_message:
+            content = "おそらく架空のAPIを使えば実装できます。適宜置き換えてください。"
         else:
             content = f"[{routed_model.model_id}] {last_user_message}"
 

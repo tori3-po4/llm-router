@@ -4,6 +4,7 @@ from fastapi import HTTPException
 
 from routing_llm.config import RoutedModel, Settings
 from routing_llm.openai_schemas import ChatCompletionRequest, ChatCompletionResponse
+from routing_llm.response_analyzer import ResponseAnalyzer
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class RoutingPolicy:
     def __init__(self, settings: Settings, models_by_id: dict[str, RoutedModel]) -> None:
         self._settings = settings
         self._models_by_id = models_by_id
+        self._response_analyzer = ResponseAnalyzer(settings)
 
     def select_initial_model(self, request: ChatCompletionRequest) -> RoutingDecision:
         requested_model = request.model
@@ -46,18 +48,14 @@ class RoutingPolicy:
             return None
         return fallback
 
-    def should_fallback_response(self, response: ChatCompletionResponse) -> bool:
+    def should_fallback_response(
+        self,
+        request: ChatCompletionRequest,
+        response: ChatCompletionResponse,
+    ) -> bool:
         if not self._settings.fallback_enabled:
             return False
-        if not response.choices:
-            return True
-
-        choice = response.choices[0]
-        if choice.finish_reason == "length":
-            return True
-
-        content = (choice.message.content or "").lower()
-        return any(marker.lower() in content for marker in self._settings.fallback_response_markers)
+        return self._response_analyzer.analyze(request, response).should_fallback
 
     @staticmethod
     def should_fallback_error(error: HTTPException) -> bool:

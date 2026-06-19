@@ -104,6 +104,23 @@ def test_explicit_model_does_not_fallback(client: TestClient) -> None:
     assert body["choices"][0]["message"]["content"] == "できません"
 
 
+def test_auto_falls_back_when_default_model_hallucinates_code(client: TestClient) -> None:
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "auto",
+            "messages": [{"role": "user", "content": "hallucinate_code"}],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model"] == DEFAULT_CODE_MODEL_ID
+    assert body["choices"][0]["message"]["content"] == (
+        f"[{DEFAULT_CODE_MODEL_ID}] hallucinate_code"
+    )
+
+
 def test_unknown_model_returns_404(client: TestClient) -> None:
     response = client.post(
         "/v1/chat/completions",

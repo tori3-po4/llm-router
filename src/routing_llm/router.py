@@ -49,7 +49,10 @@ class ModelRouter:
                 return await self._chat_with_model(request, fallback_model)
             raise
 
-        if fallback_model is not None and self._routing_policy.should_fallback_response(response):
+        if fallback_model is not None and self._routing_policy.should_fallback_response(
+            request,
+            response,
+        ):
             return await self._chat_with_model(request, fallback_model)
 
         return response

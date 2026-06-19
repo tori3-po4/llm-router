@@ -57,3 +57,7 @@ the prompt clearly looks like code generation. If Qwen returns a shortfall marke
 `できません`, `厳しいです`, `cannot`, or `unable to`, or if the backend returns a server-side error,
 the router retries the same request with the configured gpt-oss code model. Explicit model requests
 do not fallback.
+
+`ResponseAnalyzer` also inspects Qwen responses for code-generation risks. For code-like requests,
+answers without concrete code artifacts or answers containing hallucination markers such as
+`仮に`, `おそらく`, `未確認`, `placeholder`, or `pseudocode` are retried with gpt-oss.
