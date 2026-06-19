@@ -4,12 +4,13 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ModelRole = Literal["chat", "code"]
+ModelRole = Literal["chat", "code", "judge"]
 FlashAttention = Literal["on", "off", "auto"]
 KvCacheType = Literal["f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"]
 
 DEFAULT_CHAT_MODEL_ID = "unsloth/Qwen3.5-9B-GGUF"
 DEFAULT_CODE_MODEL_ID = "unsloth/gpt-oss-20b-GGUF"
+DEFAULT_JUDGE_MODEL_ID = "local/judge"
 
 
 class RoutedModel(BaseModel):
@@ -46,6 +47,18 @@ class Settings(BaseSettings):
     kv_cache_prompt: bool = True
     kv_cache_idle_slots: bool = True
     fallback_enabled: bool = True
+    judge_enabled: bool = True
+    judge_model: str = DEFAULT_JUDGE_MODEL_ID
+    judge_timeout_seconds: float = 120.0
+    judge_min_confidence: float = 0.65
+    judge_system_prompt: str = (
+        "You are a strict response judge for a local LLM router. "
+        "Evaluate whether the candidate answer is safe to return. "
+        "Do not solve the task. Return only JSON with keys: verdict, confidence, reasons, "
+        "risk_tags, analysis. verdict must be accept or fallback. confidence must be 0.0 to 1.0. "
+        "Use fallback for hallucinated APIs, unsupported claims, vague placeholders, missing code "
+        "for code requests, or low-confidence answers."
+    )
     fallback_response_markers: list[str] = Field(
         default_factory=lambda: [
             "できません",
@@ -80,6 +93,17 @@ class Settings(BaseSettings):
                 backend="llama_cpp",
                 path="/models/unsloth/gpt-oss-20b-UD-Q4_K_XL.gguf",
                 ctx_size=8192,
+                gpu_layers="auto",
+                flash_attn="on",
+                cache_type_k="q8_0",
+                cache_type_v="q8_0",
+            ),
+            RoutedModel(
+                model_id=DEFAULT_JUDGE_MODEL_ID,
+                role="judge",
+                backend="llama_cpp",
+                path="/models/judge.gguf",
+                ctx_size=4096,
                 gpu_layers="auto",
                 flash_attn="on",
                 cache_type_k="q8_0",

@@ -1,3 +1,4 @@
+import json
 import time
 import uuid
 
@@ -16,6 +17,10 @@ class MockBackend:
         request: ChatCompletionRequest,
         routed_model: RoutedModel,
     ) -> ChatCompletionResponse:
+        if routed_model.role == "judge":
+            content = self._judge_content(request)
+            return self._response(routed_model, content)
+
         last_user_message = next(
             (message.content for message in reversed(request.messages) if message.role == "user"),
             "",
@@ -27,6 +32,9 @@ class MockBackend:
         else:
             content = f"[{routed_model.model_id}] {last_user_message}"
 
+        return self._response(routed_model, content)
+
+    def _response(self, routed_model: RoutedModel, content: str) -> ChatCompletionResponse:
         return ChatCompletionResponse(
             id=f"chatcmpl-{uuid.uuid4().hex}",
             created=int(time.time()),
@@ -38,6 +46,40 @@ class MockBackend:
                     finish_reason="stop",
                 )
             ],
+        )
+
+    @staticmethod
+    def _judge_content(request: ChatCompletionRequest) -> str:
+        payload_content = next(
+            (message.content for message in reversed(request.messages) if message.role == "user"),
+            "{}",
+        ) or "{}"
+        try:
+            payload = json.loads(payload_content)
+        except json.JSONDecodeError:
+            payload = {}
+
+        candidate = payload.get("candidate_response", {})
+        candidate_text = ""
+        choices = candidate.get("choices") if isinstance(candidate, dict) else None
+        if isinstance(choices, list) and choices:
+            message = choices[0].get("message") if isinstance(choices[0], dict) else None
+            if isinstance(message, dict):
+                candidate_text = str(message.get("content") or "")
+
+        verdict = "fallback" if "judge_fallback" in candidate_text else "accept"
+        return json.dumps(
+            {
+                "verdict": verdict,
+                "confidence": 0.95,
+                "reasons": [f"mock_{verdict}"],
+                "risk_tags": [],
+                "analysis": {
+                    "strengths": [],
+                    "concerns": [],
+                    "missing_context": [],
+                },
+            }
         )
 
     async def close(self) -> None:

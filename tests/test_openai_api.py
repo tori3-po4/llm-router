@@ -4,16 +4,37 @@ import pytest
 from fastapi.testclient import TestClient
 
 from routing_llm.app import create_app, get_router
-from routing_llm.config import DEFAULT_CHAT_MODEL_ID, DEFAULT_CODE_MODEL_ID, RoutedModel, Settings
+from routing_llm.config import (
+    DEFAULT_CHAT_MODEL_ID,
+    DEFAULT_CODE_MODEL_ID,
+    DEFAULT_JUDGE_MODEL_ID,
+    RoutedModel,
+    Settings,
+)
 
 
 def build_test_settings() -> Settings:
     return Settings(
         default_model=DEFAULT_CHAT_MODEL_ID,
         code_model=DEFAULT_CODE_MODEL_ID,
+        judge_enabled=False,
         models=[
             RoutedModel(model_id=DEFAULT_CHAT_MODEL_ID, role="chat", backend="mock"),
             RoutedModel(model_id=DEFAULT_CODE_MODEL_ID, role="code", backend="mock"),
+        ],
+    )
+
+
+def build_judge_test_settings() -> Settings:
+    return Settings(
+        default_model=DEFAULT_CHAT_MODEL_ID,
+        code_model=DEFAULT_CODE_MODEL_ID,
+        judge_enabled=True,
+        judge_model=DEFAULT_JUDGE_MODEL_ID,
+        models=[
+            RoutedModel(model_id=DEFAULT_CHAT_MODEL_ID, role="chat", backend="mock"),
+            RoutedModel(model_id=DEFAULT_CODE_MODEL_ID, role="code", backend="mock"),
+            RoutedModel(model_id=DEFAULT_JUDGE_MODEL_ID, role="judge", backend="mock"),
         ],
     )
 
@@ -119,6 +140,25 @@ def test_auto_falls_back_when_default_model_hallucinates_code(client: TestClient
     assert body["choices"][0]["message"]["content"] == (
         f"[{DEFAULT_CODE_MODEL_ID}] hallucinate_code"
     )
+
+
+def test_auto_falls_back_when_judge_rejects_qwen_answer() -> None:
+    app = create_app(build_judge_test_settings())
+    app.dependency_overrides[get_router] = lambda: app.state.router
+
+    with TestClient(app) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "auto",
+                "messages": [{"role": "user", "content": "judge_fallback"}],
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model"] == DEFAULT_CODE_MODEL_ID
+    assert body["choices"][0]["message"]["content"] == f"[{DEFAULT_CODE_MODEL_ID}] judge_fallback"
 
 
 def test_unknown_model_returns_404(client: TestClient) -> None:

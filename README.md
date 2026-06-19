@@ -61,3 +61,9 @@ do not fallback.
 `ResponseAnalyzer` also inspects Qwen responses for code-generation risks. For code-like requests,
 answers without concrete code artifacts or answers containing hallucination markers such as
 `仮に`, `おそらく`, `未確認`, `placeholder`, or `pseudocode` are retried with gpt-oss.
+
+When `judge_enabled` is true, routing-llm performs a local Fusion-style judge pass for auto-routed
+Qwen responses. The router unloads Qwen, loads the configured judge model, asks it for structured
+JSON analysis, and accepts the Qwen answer only when the judge returns `verdict: "accept"` with
+sufficient confidence. Judge failures, invalid JSON, low confidence, or `verdict: "fallback"` cause
+the same request to be retried with the configured gpt-oss model.
